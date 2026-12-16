@@ -9,7 +9,14 @@
 <meta name="keywords" content="nail art, nail salon, Hoboken NJ, gel manicure, pedicure, nail artist">
 
 <link rel="icon" href="./img/favicon.png">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<meta name="theme-color" content="#ffffff">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=PT+Serif:wght@700&display=swap" rel="stylesheet">
+<link rel="preload" href="./gallery.json" as="fetch" crossorigin>
 
 <style>
 
@@ -95,6 +102,7 @@ max-width:420px;
 border-radius:18px;
 box-shadow:0 8px 42px #dbb6b728;
 border:1px solid #f3e6ef;
+height:auto;
 aspect-ratio:5/6;
 object-fit:cover;
 opacity:1;
@@ -118,6 +126,7 @@ gap:1.5em;
 
 .gallery-grid img{
 width:100%;
+height:auto;
 aspect-ratio:4/5;
 object-fit:cover;
 border-radius:15px;
@@ -178,12 +187,12 @@ cursor:pointer;
 </div>
 
 <div class="header-center">
-<img src="./img/logo.jpg" class="header-logo-img">
+<img src="./img/logo.jpg" class="header-logo-img" alt="Tae Yeong Beauty" width="243" height="54" decoding="async">
 </div>
 
 <div class="header-right" style="text-align:right">
-<a href="https://instagram.com/taeyeongbeauty" target="_blank">
-<img src="./img/inst.png" class="insta-icon">
+<a href="https://instagram.com/taeyeongbeauty" target="_blank" rel="noopener">
+<img src="./img/inst.png" class="insta-icon" alt="Instagram" width="34" height="34">
 </a>
 </div>
 
@@ -206,7 +215,7 @@ Experience the art of detail with our nail designs, where only the finest materi
 </div>
 
 <div class="right-col">
-<img id="rotating-img" class="main-image">
+<img id="rotating-img" class="main-image" alt="Nail art by Tae Yeong Beauty" width="420" height="504" fetchpriority="high" decoding="async">
 </div>
 
 </div>
@@ -216,7 +225,7 @@ Experience the art of detail with our nail designs, where only the finest materi
 <div class="gallery-wrap" id="gallery-wrap">
 
 <div style="text-align:right;margin-bottom:2rem">
-<a href="#" onclick="showMain()">Home</a>
+<a href="#" onclick="showMain();return false;">Home</a>
 </div>
 
 <div class="gallery-grid" id="gallery-grid"></div>
@@ -237,130 +246,124 @@ const galleryGrid=document.getElementById("gallery-grid");
 const lightbox=document.getElementById("lightbox");
 const lightboxImg=document.getElementById("lightbox-img");
 
-let images=[];
+let images=[];      // [{thumb, view, full, w, h}] newest first
 let idx=0;
+let galleryBuilt=false;
+let timer=null;
 
-const maxImagesToCheck=200;
+/* ---- load list (one small JSON request instead of probing 200 files) ---- */
 
-function loadImages(){
+async function loadImages(){
+  try{
+    const res=await fetch("./gallery.json");
+    if(!res.ok)throw new Error(res.status);
+    images=(await res.json()).images||[];
+  }catch(e){
+    console.error("gallery.json failed",e);
+    return;
+  }
+  if(!images.length)return;
 
-let promises=[];
-
-for(let i=1;i<=maxImagesToCheck;i++){
-
-let path=`./nail/nail${i}.jpg`;
-
-promises.push(new Promise(resolve=>{
-
-let test=new Image();
-
-test.onload=()=>resolve({exists:true,path,num:i});
-test.onerror=()=>resolve({exists:false});
-
-test.src=path;
-
-}));
-
+  img.src=images[0].view;          // first hero image right away
+  img.onload=()=>{ img.onload=null; preloadRest(); startRotation(); };
 }
 
-Promise.all(promises).then(results=>{
+/* ---- preload next hero images quietly, only when the browser is idle ---- */
 
-images=results
-.filter(r=>r.exists)
-.sort((a,b)=>b.num-a.num)
-.map(r=>r.path);
-
-if(images.length===0)return;
-
-img.src=images[0];
-
-buildGallery();
-
-startRotation();
-
-});
-
+function preloadRest(){
+  const idle=window.requestIdleCallback||(fn=>setTimeout(fn,300));
+  let i=1;
+  (function next(){
+    if(i>=images.length)return;
+    idle(()=>{
+      const p=new Image();
+      p.onload=p.onerror=next;
+      p.src=images[i++].view;
+    });
+  })();
 }
 
-function buildGallery(){
-
-images.forEach(src=>{
-
-let g=document.createElement("img");
-
-g.src=src;
-
-galleryGrid.appendChild(g);
-
-g.addEventListener("click",()=>{
-
-lightbox.style.display="flex";
-
-void lightbox.offsetWidth;
-
-lightboxImg.src=src;
-
-lightbox.classList.add("show");
-
-});
-
-});
-
-}
+/* ---- hero rotation: only switch once the next image is ready ---- */
 
 function startRotation(){
+  if(timer)return;
+  timer=setInterval(()=>{
+    if(document.hidden)return;
+    const nextIdx=(idx+1)%images.length;
+    const next=new Image();
+    next.onload=()=>{
+      img.style.opacity=0;
+      setTimeout(()=>{
+        idx=nextIdx;
+        img.src=images[idx].view;
+        img.style.opacity=1;
+      },400);
+    };
+    next.src=images[nextIdx].view;
+  },2500);
+}
 
-setInterval(()=>{
+/* ---- gallery: built on first open, thumbnails are lazy ---- */
 
-img.style.opacity=0;
+function buildGallery(){
+  if(galleryBuilt)return;
+  galleryBuilt=true;
+  const frag=document.createDocumentFragment();
+  images.forEach((it,n)=>{
+    const g=document.createElement("img");
+    g.src=it.thumb;
+    g.width=it.w;
+    g.height=it.h;
+    g.alt="Nail art "+(images.length-n);
+    g.loading="lazy";
+    g.decoding="async";
+    g.addEventListener("click",()=>openLightbox(it.view));
+    frag.appendChild(g);
+  });
+  galleryGrid.appendChild(frag);
+}
 
-setTimeout(()=>{
-
-idx=(idx+1)%images.length;
-
-img.src=images[idx];
-
-img.style.opacity=1;
-
-},400);
-
-},2000);
-
+function openLightbox(src){
+  lightbox.style.display="flex";
+  void lightbox.offsetWidth;
+  lightboxImg.src=src;
+  lightbox.classList.add("show");
 }
 
 function showGallery(){
-
-document.getElementById("main-content").style.display="none";
-
-document.getElementById("gallery-wrap").style.display="block";
-
+  buildGallery();
+  document.getElementById("main-content").style.display="none";
+  document.getElementById("gallery-wrap").style.display="block";
+  window.scrollTo(0,0);
 }
 
 function showMain(){
-
-document.getElementById("gallery-wrap").style.display="none";
-
-document.getElementById("main-content").style.display="flex";
-
+  document.getElementById("gallery-wrap").style.display="none";
+  document.getElementById("main-content").style.display="flex";
 }
 
 function closeLightbox(){
-
-lightbox.classList.remove("show");
-
-setTimeout(()=>{
-
-lightbox.style.display="none";
-
-},400);
-
+  lightbox.classList.remove("show");
+  setTimeout(()=>{ lightbox.style.display="none"; },400);
 }
 
 lightbox.addEventListener("click",e=>{
-if(e.target!==lightboxImg)closeLightbox();
+  if(e.target!==lightboxImg)closeLightbox();
+});
+
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&lightbox.classList.contains("show"))closeLightbox();
 });
 
 loadImages();
+
+/* ---- service worker (cache for repeat visits / installed shortcut) ---- */
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  });
+}
 
 </script>
 

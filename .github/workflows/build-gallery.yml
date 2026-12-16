@@ -1,0 +1,31 @@
+name: Build gallery thumbnails
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "nail/**"
+      - "scripts/build_gallery.py"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install Pillow
+      - run: python scripts/build_gallery.py
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add thumbs view gallery.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update gallery thumbnails"
+            git push
+          fi
