@@ -54,7 +54,23 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // html / json: show cached copy immediately, refresh in background
+  // gallery.json: network first, so a freshly uploaded photo shows up right away
+  if (url.pathname.endsWith("/gallery.json")) {
+    e.respondWith(
+      fetch(req, { cache: "no-cache" })
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(STATIC).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // html: show cached copy immediately, refresh in background
   e.respondWith(
     caches.open(STATIC).then(async (cache) => {
       const hit = await cache.match(req, { ignoreSearch: true });
