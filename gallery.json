@@ -1,6 +1,13 @@
 {
  "images": [
   {
+   "thumb": "thumbs/nail68.jpg",
+   "view": "view/nail68.jpg",
+   "full": "nail/nail68.jpg",
+   "w": 450,
+   "h": 600
+  },
+  {
    "thumb": "thumbs/nail67.jpg",
    "view": "view/nail67.jpg",
    "full": "nail/nail67.jpg",
